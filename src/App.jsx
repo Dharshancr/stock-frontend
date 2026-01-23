@@ -21,6 +21,7 @@ ChartJS.register(
   Legend
 );
 
+const [prevPrice, setPrevPrice] = useState(null);
 const socket = io("https://stock-backend-7amp.onrender.com");
 
 function App() {
@@ -71,7 +72,9 @@ function App() {
   // 📡 Live data
   useEffect(() => {
     socket.on("stockUpdate", (data) => {
+      setPrevPrice(stock?.price);
       setStock(data);
+
       setPrices((p) => [...p.slice(-20), data.price]);
       setLabels((l) => [...l.slice(-20), new Date().toLocaleTimeString()]);
     });
@@ -112,26 +115,64 @@ function App() {
     );
   }
 
+  const isUp = prevPrice !== null && stock?.price > prevPrice;
+  const priceColor = isUp ? "#22c55e" : "#ef4444";
+  const arrow = isUp ? "▲" : "▼";
+
   // 📈 DASHBOARD
   return (
-    <div style={{ padding: 30 }}>
-      <h1>📈 Stock Dashboard</h1>
-
-      <select
-        value={symbol}
-        onChange={(e) => setSymbol(e.target.value)}
+    <div style={{ minHeight: "100vh", display: "flex" }}>
+      {/* 🔹 SIDEBAR */}
+      <aside
+        style={{
+          width: "220px",
+          background: "rgba(2,6,23,0.9)",
+          padding: "20px",
+          borderRight: "1px solid #1e293b"
+        }}
       >
-        {watchlist.map((s) => (
-          <option key={s}>{s}</option>
-        ))}
-      </select>
+        <h3 style={{ marginBottom: "16px", color: "#e5e7eb" }}>
+          ⭐ Watchlist
+        </h3>
 
-      {stock && (
-        <>
-          <p>Price: ${stock.price}</p>
-          <Line data={chartData} />
-        </>
-      )}
+        {watchlist.map((s) => (
+          <div
+            key={s}
+            onClick={() => setSymbol(s)}
+            style={{
+              padding: "10px",
+              marginBottom: "8px",
+              borderRadius: "8px",
+              cursor: "pointer",
+              background: s === symbol ? "#1e293b" : "transparent",
+              color: "#e5e7eb"
+            }}
+          >
+            {s}
+          </div>
+        ))}
+       </aside>
+
+      {/* 🔹 MAIN CONTENT */}
+      <main style={{ flex: 1, padding: "40px" }}>
+        <div className="panel">
+          <h1 style={{ fontSize: "28px", marginBottom: "20px" }}>
+            📈 Stock Dashboard
+          </h1>
+
+          {stock && (
+            <>
+              <p style={{ fontSize: "22px", marginBottom: "20px" }}>
+                Price: <strong>${stock.price}</strong>
+              </p>
+
+              <div className="panel">
+                <Line data={chartData} />
+              </div>
+            </>
+          )}
+        </div>
+      </main>
     </div>
   );
 }
