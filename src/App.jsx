@@ -27,30 +27,49 @@ const socket = io("https://stock-backend-7amp.onrender.com");
 function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isLoggedIn, setIsLoggedIn] = useState(
-    !!localStorage.getItem("token")
-  );
+
+  const [token, setToken] = useState(localStorage.getItem("token"));
+  const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem("token"));
 
   const [watchlist, setWatchlist] = useState([]);
   const [symbol, setSymbol] = useState("");
   const [prices, setPrices] = useState([]);
   const [labels, setLabels] = useState([]);
   const [stock, setStock] = useState(null);
+  const [prevPrice, setPrevPrice] = useState(null);
 
-  // 🔐 Login
+  const [socket, setSocket] = useState(null);
+
+  // 🔐 LOGIN
   const login = async () => {
-    const res = await API.post("/auth/login", {
-      email,
-      password
-    });
+    const res = await API.post("/auth/login", { email, password });
 
     localStorage.setItem("token", res.data.token);
+    setToken(res.data.token);
     setWatchlist(res.data.watchlist);
     setSymbol(res.data.watchlist[0]);
     setIsLoggedIn(true);
   };
 
-  // 📥 Load watchlist from DB
+  // 📡 SOCKET CONNECTION
+  useEffect(() => {
+    if (!isLoggedIn) return;
+
+    const s = io("https://stock-backend-7amp.onrender.com");
+    setSocket(s);
+
+    s.on("stockUpdate", (data) => {
+      setPrevPrice(stock?.price);
+      setStock(data);
+
+      setPrices((p) => [...p.slice(-20), data.price]);
+      setLabels((l) => [...l.slice(-20), new Date().toLocaleTimeString()]);
+    });
+
+    return () => s.disconnect();
+  }, [isLoggedIn]);
+
+  // 📥 LOAD WATCHLIST
   useEffect(() => {
     if (isLoggedIn) {
       API.get("/watchlist").then((res) => {
@@ -60,27 +79,14 @@ function App() {
     }
   }, [isLoggedIn]);
 
-  // 🔄 Change symbol
+  // 🔄 CHANGE SYMBOL
   useEffect(() => {
-    if (symbol) {
+    if (socket && symbol) {
       socket.emit("changeSymbol", symbol);
       setPrices([]);
       setLabels([]);
     }
-  }, [symbol]);
-
-  // 📡 Live data
-  useEffect(() => {
-    socket.on("stockUpdate", (data) => {
-      setPrevPrice(stock?.price);
-      setStock(data);
-
-      setPrices((p) => [...p.slice(-20), data.price]);
-      setLabels((l) => [...l.slice(-20), new Date().toLocaleTimeString()]);
-    });
-
-    return () => socket.off("stockUpdate");
-  }, []);
+  }, [symbol, socket]);
 
   const chartData = {
     labels,
@@ -97,20 +103,34 @@ function App() {
   // 🔑 LOGIN UI
   if (!isLoggedIn) {
     return (
-      <div style={{ padding: 40 }}>
-        <h2>Login</h2>
-        <input
-          placeholder="Email"
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <br /><br />
-        <input
-          type="password"
-          placeholder="Password"
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <br /><br />
-        <button onClick={login}>Login</button>
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center"
+        }}
+      >
+        <div className="panel" style={{ width: 360 }}>
+          <h2 style={{ marginBottom: 20 }}>🔐 Login</h2>
+
+          <input
+            placeholder="Email"
+            onChange={(e) => setEmail(e.target.value)}
+            style={{ width: "100%", padding: 10, marginBottom: 10 }}
+          />
+
+          <input
+            type="password"
+            placeholder="Password"
+            onChange={(e) => setPassword(e.target.value)}
+            style={{ width: "100%", padding: 10, marginBottom: 20 }}
+          />
+
+          <button onClick={login} style={{ width: "100%", padding: 10 }}>
+            Login
+          </button>
+        </div>
       </div>
     );
   }
@@ -122,7 +142,7 @@ function App() {
   // 📈 DASHBOARD
   return (
     <div style={{ minHeight: "100vh", display: "flex" }}>
-      {/* 🔹 SIDEBAR */}
+      {/* SIDEBAR */}
       <aside
         style={{
           width: "220px",
@@ -151,9 +171,9 @@ function App() {
             {s}
           </div>
         ))}
-       </aside>
+      </aside>
 
-      {/* 🔹 MAIN CONTENT */}
+      {/* MAIN */}
       <main style={{ flex: 1, padding: "40px" }}>
         <div className="panel">
           <h1 style={{ fontSize: "28px", marginBottom: "20px" }}>
@@ -163,7 +183,10 @@ function App() {
           {stock && (
             <>
               <p style={{ fontSize: "22px", marginBottom: "20px" }}>
-                Price: <strong>${stock.price}</strong>
+                Price:{" "}
+                <strong style={{ color: priceColor }}>
+                  ${stock.price} {arrow}
+                </strong>
               </p>
 
               <div className="panel">
