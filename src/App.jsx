@@ -21,7 +21,8 @@ ChartJS.register(
   Legend
 );
 
-
+const [prevPrice, setPrevPrice] = useState(null);
+const socket = io("https://stock-backend-7amp.onrender.com");
 
 function App() {
   const [email, setEmail] = useState("");
