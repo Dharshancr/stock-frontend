@@ -54,7 +54,11 @@ function App() {
   useEffect(() => {
     if (!isLoggedIn) return;
 
-    const s = io("https://stock-backend-7amp.onrender.com");
+    const s = io("https://stock-backend-7amp.onrender.com", {
+      transports: ["websocket"],
+      path: "/socket.io"
+    });
+
     setSocket(s);
 
     s.on("stockUpdate", (data) => {
